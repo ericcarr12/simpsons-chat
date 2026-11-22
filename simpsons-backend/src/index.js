@@ -288,7 +288,7 @@ async function findCharacterName(env, rawName) {
 // count/exception logic below for Homer specifically.
 const HOMER_EVERY_EPISODE_ANSWER = {
   answer:
-    `Homer Simpson has appeared in every one of the 813 episodes of The Simpsons! He is the only character to have spoken dialog in every regular broadcast episode of the series. He is the most-featured Simpson with over 350 specific episodes centering directly around his storylines and jobs.\n\n` +
+    `Homer Simpson has appeared in every one of the 816 episodes of The Simpsons! He is the only character to have spoken dialog in every regular broadcast episode of the series. He is the most-featured Simpson with over 350 specific episodes centering directly around his storylines and jobs.\n\n` +
     `The episode "The Road to Cincinnati", which focused entirely on a road trip buddy comedy with Principal Skinner and Superintendent Chalmers driving 800 miles to a convention, almost broke Dan Castellaneta's record of having a speaking line in every episode of the Simpsons. But Homer ultimately appeared in the post-credits scene saying "I went to work. Lenny had a cold, so he wasn't there. Carl was there though.", keeping the record intact.`,
   sources: [{ title: "Homer Simpson", source: "episode_characters", url: null }],
 };
@@ -522,7 +522,7 @@ function logQuestion(env, ctx, source) {
 // straight from D1 and put it first in the context.
 let episodeTitleIndex = null;
 let episodeTitleIndexAt = 0;
-const EPISODE_TITLE_INDEX_TTL_MS = 10 * 60 * 1000;
+const EPISODE_TITLE_INDEX_TTL_MS = 60 * 1000;
 
 function normalizeTitleForMatch(text) {
   return String(text)
