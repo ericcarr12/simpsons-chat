@@ -486,6 +486,7 @@
   </div>
 </div>
 
+<div id="turnstileBox" style="display:flex;justify-content:center;margin-top:8px;"></div>
 <footer>
   <p style="margin:0 0 8px;">Fan-made project — not affiliated with, endorsed by, or sponsored by Fox, Disney, or Matt Groening. The Simpsons, its characters, and all related indicia are trademarks and/or copyrights of Fox and its related entities.</p>
   <p style="margin:0 0 8px;">Answers are drawn from a small curated dataset, plus live lookups on the
@@ -499,17 +500,57 @@
   <p style="margin:0;">Site design, code, and original write-ups © 2026 Oxygen For Aliens LLC.</p>
 </footer>
 
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <script>
 // ---------- Backend (Cloudflare Worker RAG chat) ----------
 // Same-origin: the Worker serves both this page and /api/* on one domain.
 const BACKEND_URL = window.location.origin;
 
+// ---------- Cloudflare Turnstile (invisible bot check) ----------
+// Each chat request carries a single-use token that the Worker verifies.
+// The widget stays invisible unless Cloudflare wants an interactive check.
+const TURNSTILE_SITE_KEY = "0x4AAAAAAGqKoAhG1xkizGV8";
+let turnstileWidgetId = null;
+let turnstileResolve = null;
+
+function getTurnstileToken() {
+  return new Promise((resolve) => {
+    if (!window.turnstile) return resolve(null); // script blocked or not loaded
+    let settled = false;
+    const finish = (token) => {
+      if (settled) return;
+      settled = true;
+      turnstileResolve = null;
+      resolve(token || null);
+    };
+    turnstileResolve = finish;
+    setTimeout(() => finish(null), 15000);
+    try {
+      if (turnstileWidgetId === null) {
+        turnstileWidgetId = window.turnstile.render("#turnstileBox", {
+          sitekey: TURNSTILE_SITE_KEY,
+          execution: "execute",
+          appearance: "interaction-only",
+          callback: (token) => turnstileResolve && turnstileResolve(token),
+          "error-callback": () => turnstileResolve && turnstileResolve(null),
+        });
+      } else {
+        window.turnstile.reset(turnstileWidgetId);
+      }
+      window.turnstile.execute(turnstileWidgetId);
+    } catch (e) {
+      finish(null);
+    }
+  });
+}
+
 async function backendLookup(query) {
   if (!BACKEND_URL) return null;
+  const turnstileToken = await getTurnstileToken();
   const res = await fetch(BACKEND_URL + "/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message: query }),
+    body: JSON.stringify({ message: query, turnstileToken }),
   });
   if (!res.ok) throw new Error("Backend error " + res.status);
   return res.json(); // { answer, sources }

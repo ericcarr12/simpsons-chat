@@ -317,13 +317,27 @@ currently tied to the live site's Cloudflare account.
 
 ## Security notes
 
-- Browser requests to the API are only accepted from the origins in
-  `ALLOWED_ORIGINS` in `src/index.js` (simpsons.chat, eric-carr.com and the
-  workers.dev address). That stops other websites from using visitors'
-  browsers to call it, but requests with no `Origin` header (curl, scripts)
-  are still allowed, so the per-IP rate limit remains the main protection
-  against cost abuse. Cloudflare Turnstile or a stricter limit would be the
-  next step if abuse becomes a concern.
+- **Layers protecting the API** (cheapest first):
+  - A Cloudflare rate limiting rule on `/api/chat` (Security → WAF → Rate
+    limiting rules), plus Bot Fight Mode, stops obvious floods and scrapers
+    before the Worker runs.
+  - **Cloudflare Turnstile** (invisible): the page requests a single-use token
+    for each question, and the Worker verifies it with Cloudflare before doing
+    any work. Verification is enforced only when the `TURNSTILE_SECRET_KEY`
+    secret is set (`wrangler secret put TURNSTILE_SECRET_KEY`); the public
+    site key lives in `public/index.html`. Direct script calls without a
+    token get a 403.
+  - Browser requests are only accepted from the origins in `ALLOWED_ORIGINS`
+    in `src/index.js` (simpsons.chat, eric-carr.com and the workers.dev
+    address).
+  - The Worker's own per-IP limit (30 requests/hour on `/api/chat`) remains
+    as a last line of defense, and a monthly spend limit on the Anthropic key
+    caps the worst case.
+- Site-level settings on Cloudflare: Full (strict) TLS, Always Use HTTPS,
+  HSTS, DNSSEC, and two-factor sign-in on the Cloudflare, GitHub and
+  Anthropic accounts. `admin.html` is protected only by `INGEST_SECRET` (not
+  linked from the site); Cloudflare Access would be the upgrade if the secret
+  is ever shared.
 - A bare episode or segment title in a question (e.g. "Treehouse of Horror
   XXXVII") is matched against D1 directly and placed first in the model's
   context, since near-identical titles can crowd the right entry out of the

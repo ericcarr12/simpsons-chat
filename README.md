@@ -62,9 +62,11 @@ dataset is loaded, structured, and extended.
 One Cloudflare Worker (`simpsons-chatbot`) serves both the static site
 (`public/`, as free static assets) and the API (`/api/*`) from the same
 domain, simpsons.chat. The API only accepts browser requests from
-simpsons.chat and eric-carr.com, and `_headers` limits embedding the site in
-an iframe to eric-carr.com. See `MIGRATION.md` for how the move from
-HostGator was done.
+simpsons.chat and eric-carr.com, `_headers` limits embedding the site in an
+iframe to eric-carr.com, and chat requests are protected by a Cloudflare rate
+limit, Bot Fight Mode and an invisible Turnstile check. DNSSEC, HTTPS-only and
+HSTS are enabled. See `MIGRATION.md` for how the move from HostGator was done,
+and the Security notes in `simpsons-backend/README.md` for details.
 
 ## Feedback and contact
 

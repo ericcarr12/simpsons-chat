@@ -571,6 +571,69 @@ async function findEpisodeTitleMatches(message, env, limit = 2) {
   }
 }
 
+// ---------- Season episode lists ----------
+// "List the episodes in season 38" needs the complete set from D1, not the
+// top few semantic matches. Segments (e.g. Treehouse of Horror parts) are
+// separate entries with "-segment-" in the id, so they're excluded here.
+const SEASON_LIST_EXCLUDE_RE =
+  /\b(guest|voice[ds]?|produc\w*|writ\w*|direct\w*|feature[sd]?|featuring|character|appear\w*|best|favou?rite|worst|funn\w*|quote|about)\b/i;
+
+async function trySeasonEpisodeList(message, env) {
+  const m = message.match(/\bseason\s+(\d{1,2})\b/i);
+  if (!m) return null;
+  if (/\bepisode\s*#?\d|\bs\d+\s*e\d+/i.test(message)) return null; // a specific episode
+  const bareSeason = /^\s*(the\s+)?season\s+\d{1,2}\s*[?.!]?\s*$/i.test(message);
+  if (!bareSeason && !/\b(episodes|list|show|all)\b/i.test(message)) return null;
+  if (SEASON_LIST_EXCLUDE_RE.test(message)) return null;
+
+  const season = parseInt(m[1], 10);
+  if (!(season >= 1 && season <= 99)) return null;
+
+  const { results } = await env.DB.prepare(
+    `SELECT id, title FROM entries WHERE id GLOB ? AND id NOT LIKE '%-segment-%'`
+  )
+    .bind(`s${season}e[0-9]*-*`)
+    .all();
+  if (!results || results.length === 0) return null;
+
+  const episodes = results
+    .map((r) => ({ n: parseInt((r.id.match(/^s\d+e(\d+)/) || [])[1], 10), title: stripEpisodeCode(r.title) }))
+    .filter((e) => !Number.isNaN(e.n))
+    .sort((a, b) => a.n - b.n);
+  if (episodes.length === 0) return null;
+
+  const lines = episodes.map((e) => `${e.n}. ${e.title}`);
+  return {
+    answer:
+      `Season ${season} episodes in Springfield's records (${episodes.length}):\n\n${lines.join("\n")}` +
+      `\n\nAsk me about any of them for a summary!`,
+    sources: [{ title: `Season ${season} episodes`, source: "entries", url: `${WIKI_BASE}Season_${season}` }],
+  };
+}
+
+// ---------- Turnstile verification ----------
+// Enforced only when the TURNSTILE_SECRET_KEY secret exists, so the Worker can
+// be deployed before or after the secret is set without breaking chat.
+async function verifyTurnstile(request, env, token) {
+  if (!env.TURNSTILE_SECRET_KEY) return true;
+  if (!token || typeof token !== "string" || token.length > 2048) return false;
+  try {
+    const form = new FormData();
+    form.append("secret", env.TURNSTILE_SECRET_KEY);
+    form.append("response", token);
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (ip) form.append("remoteip", ip);
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+    });
+    const data = await res.json();
+    return data.success === true;
+  } catch {
+    return false;
+  }
+}
+
 async function handleChat(request, env, ctx) {
   const allowed = await rateLimit(env, request);
   if (!allowed) {
@@ -588,6 +651,10 @@ async function handleChat(request, env, ctx) {
   if (!message) return json({ error: "D'oh! Missing 'message'." }, 400);
   if (message.length > 500) return json({ error: "D'oh! Message too long (max 500 chars)." }, 400);
 
+  if (!(await verifyTurnstile(request, env, body.turnstileToken))) {
+    return json({ error: "D'oh! Bot check failed. Refresh the page and try again." }, 403);
+  }
+
   // Deterministic, DB-backed answers for producer credits and "which episodes
   // feature X" take priority over the fuzzy vector-search + LLM path below --
   // these need to be complete and grounded, not an approximation from top-K
@@ -602,6 +669,12 @@ async function handleChat(request, env, ctx) {
   if (producerResult) {
     logQuestion(env, ctx, "producer");
     return json(producerResult);
+  }
+
+  const seasonListResult = await trySeasonEpisodeList(message, env);
+  if (seasonListResult) {
+    logQuestion(env, ctx, "season_list");
+    return json(seasonListResult);
   }
 
   const characterResult = await tryCharacterEpisodesLookup(message, env);
