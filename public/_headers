@@ -5,3 +5,6 @@
 
 /admin.html
   X-Robots-Tag: noindex, nofollow
+
+/images/*
+  Cache-Control: public, max-age=604800

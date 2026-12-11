@@ -283,7 +283,7 @@ character counts against the wiki page directly.
 `public/index.html` is a single self-contained file (inline CSS/JS, no build
 step). It talks to the API on its own origin, so the same file works on
 workers.dev and on the custom domain. It depends on the `public/images/`
-folder (`bg-left.jpg`, `bg-right.jpg`, `logo.svg`, `promo.jpg`,
+folder (`bg-left.jpg`/`.webp`, `bg-right.jpg`/`.webp`, `logo.svg`,
 `speech1.svg`, `comicbookguy.svg`). The Worker serves everything in `public/`
 as static assets (configured under `[assets]` in `wrangler.toml`); only
 `/api/*` requests run Worker code. `public/_headers` sets the

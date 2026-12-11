@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="preload" as="image" href="images/bg-left.webp" type="image/webp">
+<link rel="preload" as="image" href="images/bg-right.webp" type="image/webp">
 <script>
   // Backup for the .htaccess frame-ancestors header: where the browser exposes
   // the embedding page's origin (Chrome/Safari), break out unless it's eric-carr.com.
@@ -35,6 +37,12 @@
     background:
       url('images/bg-left.jpg') left / auto 100% no-repeat fixed,
       url('images/bg-right.jpg') right / auto 100% no-repeat fixed,
+      var(--background-blue);
+    /* Same backgrounds as WebP (~85% smaller). Browsers that don't understand
+       image-set()/type() ignore this declaration and keep the JPEG one above. */
+    background:
+      image-set(url('images/bg-left.webp') type('image/webp'), url('images/bg-left.jpg') type('image/jpeg')) left / auto 100% no-repeat fixed,
+      image-set(url('images/bg-right.webp') type('image/webp'), url('images/bg-right.jpg') type('image/jpeg')) right / auto 100% no-repeat fixed,
       var(--background-blue);
     min-height: 100vh;
     display: flex;
@@ -413,9 +421,6 @@
 </style>
 </head>
 <body>
-<div class="pad8">
-  <img src="images/promo.jpg" width="240" alt="Sept 27 on Fox. Next day on Hulu.">
-</div>
 <div class="chat-card">
   <div class="chat-header">
     <header>
