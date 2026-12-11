@@ -288,7 +288,7 @@ async function findCharacterName(env, rawName) {
 // count/exception logic below for Homer specifically.
 const HOMER_EVERY_EPISODE_ANSWER = {
   answer:
-    `Homer Simpson has appeared in every one of the 816 episodes of The Simpsons! He is the only character to have spoken dialog in every regular broadcast episode of the series. He is the most-featured Simpson with over 350 specific episodes centering directly around his storylines and jobs.\n\n` +
+    `Homer Simpson has appeared in every one of the 819 episodes of The Simpsons! He is the only character to have spoken dialog in every regular broadcast episode of the series. He is the most-featured Simpson with over 350 specific episodes centering directly around his storylines and jobs.\n\n` +
     `The episode "The Road to Cincinnati", which focused entirely on a road trip buddy comedy with Principal Skinner and Superintendent Chalmers driving 800 miles to a convention, almost broke Dan Castellaneta's record of having a speaking line in every episode of the Simpsons. But Homer ultimately appeared in the post-credits scene saying "I went to work. Lenny had a cold, so he wasn't there. Carl was there though.", keeping the record intact.`,
   sources: [{ title: "Homer Simpson", source: "episode_characters", url: null }],
 };
@@ -590,19 +590,23 @@ async function trySeasonEpisodeList(message, env) {
   if (!(season >= 1 && season <= 99)) return null;
 
   const { results } = await env.DB.prepare(
-    `SELECT id, title FROM entries WHERE id GLOB ? AND id NOT LIKE '%-segment-%'`
+    `SELECT id, title, substr(text, 1, 9) AS pre FROM entries WHERE id GLOB ? AND id NOT LIKE '%-segment-%'`
   )
     .bind(`s${season}e[0-9]*-*`)
     .all();
   if (!results || results.length === 0) return null;
 
   const episodes = results
-    .map((r) => ({ n: parseInt((r.id.match(/^s\d+e(\d+)/) || [])[1], 10), title: stripEpisodeCode(r.title) }))
+    .map((r) => ({
+      n: parseInt((r.id.match(/^s\d+e(\d+)/) || [])[1], 10),
+      title: stripEpisodeCode(r.title),
+      upcoming: r.pre === "Upcoming:",
+    }))
     .filter((e) => !Number.isNaN(e.n))
     .sort((a, b) => a.n - b.n);
   if (episodes.length === 0) return null;
 
-  const lines = episodes.map((e) => `${e.n}. ${e.title}`);
+  const lines = episodes.map((e) => `${e.n}. ${e.title}${e.upcoming ? " (upcoming)" : ""}`);
   return {
     answer:
       `Season ${season} episodes in Springfield's records (${episodes.length}):\n\n${lines.join("\n")}` +
